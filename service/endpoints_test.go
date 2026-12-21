@@ -48,6 +48,9 @@ func TestRtcValidAndInvalid(t *testing.T) {
 		{"/rtc/fsda/publisher/uid//?expiry=600", http.StatusOK, nil},
 		{"/rtc/fsda/publisher/uid/test/?expiry=600", http.StatusBadRequest, nil},
 		{"/rtc/fsda/publisher/uid/0/?expiry=failing", http.StatusBadRequest, nil},
+		{"/rtc/fsda/publisher/uid/0/?expiry=4294967295", http.StatusOK, nil},
+		{"/rtc/fsda/publisher/uid/0/?expiry=4294967296", http.StatusBadRequest, nil},
+		{"/rtc/fsda/publisher/uid/0/?expiry=4294967297", http.StatusBadRequest, nil},
 	}
 	for _, httpTest := range tests {
 		testApi, err := http.NewRequest(http.MethodGet, httpTest.url, nil)
