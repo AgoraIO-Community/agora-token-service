@@ -2,12 +2,27 @@ package service
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
 	rtctokenbuilder2 "github.com/AgoraIO-Community/go-tokenbuilder/rtctokenbuilder"
 	"github.com/gin-gonic/gin"
 )
+
+// parseExpiry converts the expiry query value into a token lifetime in seconds.
+// The token builders take a uint32, so anything wider is rejected instead of
+// being silently truncated into a much shorter lifetime.
+func parseExpiry(expireTime string) (uint32, error) {
+	expireTime64, err := strconv.ParseUint(expireTime, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse expireTime: %s, causing error: %s", expireTime, err)
+	}
+	if expireTime64 > math.MaxUint32 {
+		return 0, fmt.Errorf("expireTime %s exceeds the maximum token lifetime of %d seconds", expireTime, uint64(math.MaxUint32))
+	}
+	return uint32(expireTime64), nil
+}
 
 // parseRtcParams extracts and parses the required parameters from the given Gin context (HTTP request).
 // It retrieves various parameters such as channelName, tokenType, rtcuid, rtmuid, role, and expiry,
@@ -65,13 +80,7 @@ func (s *Service) parseRtcParams(c *gin.Context) (channelName, tokenType, uidStr
 		role = rtctokenbuilder2.RoleSubscriber
 	}
 
-	expireTime := c.DefaultQuery("expiry", "3600")
-	expireTime64, parseErr := strconv.ParseUint(expireTime, 10, 64)
-	if parseErr != nil {
-		// if string conversion fails return an error
-		err = fmt.Errorf("failed to parse expireTime: %s, causing error: %s", expireTime, parseErr)
-	}
-	expire = uint32(expireTime64)
+	expire, err = parseExpiry(c.DefaultQuery("expiry", "3600"))
 
 	return channelName, tokenType, uidStr, rtmuid, role, expire, err
 }
@@ -79,13 +88,7 @@ func (s *Service) parseRtcParams(c *gin.Context) (channelName, tokenType, uidStr
 func (s *Service) parseRtmParams(c *gin.Context) (uidStr string, expire uint32, err error) {
 	// get param values
 	uidStr = c.Param("rtmuid")
-	expireTime := c.DefaultQuery("expiry", "3600")
-	expireTime64, parseErr := strconv.ParseUint(expireTime, 10, 64)
-	if parseErr != nil {
-		// if string conversion fails return an error
-		err = fmt.Errorf("failed to parse expireTime: %s, causing error: %s", expireTime, parseErr)
-	}
-	expire = uint32(expireTime64)
+	expire, err = parseExpiry(c.DefaultQuery("expiry", "3600"))
 
 	if uidStr == "" || uidStr == "0" {
 		err = fmt.Errorf("invalid RTM User ID: \"%s\"", uidStr)
@@ -105,13 +108,7 @@ func (s *Service) parseChatParams(c *gin.Context) (uidStr string, tokenType stri
 			break
 		}
 	}
-	expireTime := c.DefaultQuery("expiry", "3600")
-	expireTime64, parseErr := strconv.ParseUint(expireTime, 10, 64)
-	if parseErr != nil {
-		// if string conversion fails return an error
-		err = fmt.Errorf("failed to parse expireTime: %s, causing error: %s", expireTime, parseErr)
-	}
-	expire = uint32(expireTime64)
+	expire, err = parseExpiry(c.DefaultQuery("expiry", "3600"))
 	if tokenType == "account" {
 		tokenType = "userAccount"
 	}
